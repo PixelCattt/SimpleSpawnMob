@@ -1,0 +1,28 @@
+name: SimpleSpawnMob
+main: com.pixelcatt.simplespawnmob.SimpleSpawnMob
+version: ${project.version}
+api-version: 1.21
+commands:
+  spawnmob:
+    description: Spawns any Mob where you are Looking.
+    usage: "Usage: /spawnmob <mob> [amount] [nbt]"
+    permission: simplespawnmob.spawnmob
+    permission-message: You do not have permission to use this command.
+  spawnmobxyz:
+    description: Spawns any Mob at any Coordinates.
+    usage: "Usage: /spawnmobxyz <mob> <amount> <x> <y> <z> [nbt]"
+    permission: simplespawnmob.spawnmob
+    permission-message: You do not have permission to use this command.
+permissions:
+  simplespawnmob.admin:
+    description: Allows use of all Commands
+    default: op
+    children:
+      simplespawnmob.spawnmob: true
+      simplespawnmob.spawnmobxyz: true
+  simplespawnmob.spawnmob:
+    description: Allows use of the SpawnMob Command
+    default: op
+  simplespawnmob.spawnmobxyz:
+    description: Allows use of the SpawnMobXYZ Command
+    default: op

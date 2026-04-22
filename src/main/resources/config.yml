@@ -1,0 +1,13 @@
+# # # # # # # # # # # # # # # # # #
+#  SimpleSpawnMob  Configuration  #
+#          By  PixelCatt          #
+# # # # # # # # # # # # # # # # # #
+
+# Maximum Amount of Mobs Spawnable with 1 Command (Standard: -1)
+# Must be a positive Number (-1 for Unlimited)
+max-amount: -1
+
+
+# The Config Version
+# Do not change this Value
+config-version: ${project.version}

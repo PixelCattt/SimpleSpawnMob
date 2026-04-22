@@ -1,0 +1,208 @@
+package com.pixelcatt.simplespawnmob;
+
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.time.Instant;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+
+public class SimpleSpawnMob extends JavaPlugin {
+
+    private MobSpawnManager manager;
+    private JoinListener joinListener;
+
+
+    @Override
+    public void onEnable() {
+        getLogger().info("~ Created by Flummidill ~");
+
+        // Initialize MobSpawn-Manager
+        getLogger().info("Initializing MobSpawn-Manager...");
+        manager = new MobSpawnManager(this);
+
+        // Initialize Event Listeners
+        getLogger().info("Initializing Event Listeners...");
+        initializeEventListeners();
+        
+        // Load Configuration
+        getLogger().info("Loading Configuration...");
+        loadConfig();
+
+        // Register Commands
+        getLogger().info("Registering Commands...");
+        registerCommands();
+
+        // Check for Updates
+        getLogger().info("Checking for Updates...");
+        checkForUpdates();
+    }
+
+
+    public void initializeEventListeners() {
+        joinListener = new JoinListener(this, manager);
+        getServer().getPluginManager().registerEvents(joinListener, this);
+    }
+
+    private void loadConfig() {
+        Integer maxAmount = getConfig().getInt("max-amount", -1);
+        String configVersion = getConfig().getString("config-version", "1.0.0");
+        String currentVersion = getDescription().getVersion();
+
+        saveResource("config.yml", true);
+        reloadConfig();
+        FileConfiguration config = getConfig();
+
+        if (maxAmount <= 0 && maxAmount != -1) {
+            getLogger().warning("Configuration Error: \"max-amount\" was configured incorrectly and reset to \"-1\".");
+            maxAmount = -1;
+        }
+        manager.setMaxAmount(maxAmount);
+        config.set("max-amount", maxAmount);
+
+        if (isNewerVersion(configVersion, "1.0.0")) {
+            if (isOlderVersion(configVersion, currentVersion)) {
+                configVersion = currentVersion;
+            }
+        } else {
+            configVersion = currentVersion;
+        }
+        config.set("config-version", configVersion);
+
+        saveConfig();
+    }
+
+    private void registerCommands() {
+        CommandHandler commandHandler = new CommandHandler(this, manager);
+        TabCompleter tabCompleter = new TabCompleter(this, manager);
+
+        getCommand("spawnmob").setExecutor(commandHandler);
+        getCommand("spawnmobxyz").setExecutor(commandHandler);
+
+        getCommand("spawnmob").setTabCompleter(tabCompleter);
+        getCommand("spawnmobxyz").setTabCompleter(tabCompleter);
+    }
+
+    private void checkForUpdates() {
+        String[] latestVersion = getLatestVersion().split("\\|", 2);
+        String currentVersion = getDescription().getVersion();
+
+        if (!"error".equals(latestVersion[0])) {
+            if (isNewerVersion(latestVersion[0], currentVersion)) {
+                getLogger().warning("A new Version of SimpleSpawnMob is available: " + latestVersion[0]);
+                joinListener.setUpdateAvailable(true);
+            } else {
+                getLogger().info("No new Updates available.");
+            }
+        } else {
+            getLogger().warning("Failed to Check for Updates!\n" + latestVersion[1]);
+        }
+    }
+
+    public String getLatestVersion() {
+        String apiUrl = "https://api.modrinth.com/v2/project/simple_spawn_mob/version";
+
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl))
+                    .header("Accept", "application/json")
+                    .build();
+
+            try {
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+                if (response.statusCode() == 200) {
+                    JSONArray jsonArray = new JSONArray(response.body());
+                    if (!jsonArray.isEmpty()) {
+                        JSONObject latestVersion = jsonArray.getJSONObject(0);
+                        return latestVersion.getString("version_number");
+                    } else {
+                        return "error|No Version Data Found: Project has no Versions on Modrinth";
+                    }
+                } else {
+                    return "error|No Version Data Found: Failed to Connect to Modrinth API";
+                }
+            } catch (IOException | InterruptedException e) {
+                System.out.println("Failed to check for Updates!");
+
+                StringWriter stackTrace = new StringWriter();
+                e.printStackTrace(new PrintWriter(stackTrace));
+                return "error|" + stackTrace;
+            }
+        }
+    }
+
+    public boolean isNewerVersion(String comparingVersion, String referenceVersion) {
+        String[] comparingVersionParts = comparingVersion.split("\\.");
+        String[] referenceVersionParts = referenceVersion.split("\\.");
+
+        for (int i = 0; i < 3; i++) {
+            int comparingVersionPart = i < comparingVersionParts.length ? Integer.parseInt(comparingVersionParts[i]) : 0;
+            int referenceVersionPart = i < referenceVersionParts.length ? Integer.parseInt(referenceVersionParts[i]) : 0;
+
+            if (comparingVersionPart > referenceVersionPart) {
+                return true;
+            } else if (comparingVersionPart < referenceVersionPart) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    public boolean isOlderVersion(String comparingVersion, String referenceVersion) {
+        String[] comparingVersionParts = comparingVersion.split("\\.");
+        String[] referenceVersionParts = referenceVersion.split("\\.");
+
+        for (int i = 0; i < 3; i++) {
+            int comparingVersionPart = i < comparingVersionParts.length ? Integer.parseInt(comparingVersionParts[i]) : 0;
+            int referenceVersionPart = i < referenceVersionParts.length ? Integer.parseInt(referenceVersionParts[i]) : 0;
+
+            if (comparingVersionPart < referenceVersionPart) {
+                return true;
+            } else if (comparingVersionPart > referenceVersionPart) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+
+    // ------------------------------------------------------------ \\
+
+
+    public String convertDuration(String input) {
+        long totalSeconds = 0;
+
+        input = input.toLowerCase();
+
+        Pattern pattern = Pattern.compile("(\\d{1,4})([smhdwy])");
+        Matcher matcher = pattern.matcher(input);
+
+        while (matcher.find()) {
+            int value = Integer.parseInt(matcher.group(1));
+            char unit = matcher.group(2).charAt(0);
+
+            switch (unit) {
+                case 's': totalSeconds += value; break;
+                case 'm': totalSeconds += value * 60L; break;
+                case 'h': totalSeconds += value * 3600L; break;
+                case 'd': totalSeconds += value * 86400L; break;
+                case 'w': totalSeconds += value * 604800L; break;
+                case 'y': totalSeconds += value * 31536000L; break;
+            }
+        }
+
+        return String.valueOf(Instant.now().getEpochSecond() + totalSeconds);
+    }
+}
