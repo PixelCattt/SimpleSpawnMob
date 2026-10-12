@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
@@ -67,27 +68,41 @@ public class MobSpawnManager {
         return target.getLocation().add(0.5, 0.5, 0.5);
     }
 
-    public void spawnMob(Player player, EntityType mob, int amount, Location loc, String nbt) {
+    public double parseCoord(String s, double base) {
+        if (s.startsWith("~")) {
+            return base + (s.length() > 1 ? Double.parseDouble(s.substring(1)) : 0);
+        }
+        return Double.parseDouble(s);
+    }
+
+    public void spawnMob(CommandSender sender, boolean isConsole, EntityType mob, int amount, Location loc, String nbt) {
         if (mob == null) {
-            player.sendMessage("§cInvalid Mob Type.");
+            sender.sendMessage("§cInvalid Mob Type.");
             return;
         }
 
         if (amount > maxAmount && maxAmount != -1) {
-            player.sendMessage("§cYou can only Spawn up to " + maxAmount + " Mobs with one Command.");
+            sender.sendMessage("§cYou can only Spawn up to " + maxAmount + " Mobs with one Command.");
             return;
         }
 
         String entityName = mob.getKey().getKey();
 
+        if (loc == null) {
+            if (!isConsole) {
+                Player player = (Player) sender;
+                loc = player.getLocation();
+            } else {
+                loc = Bukkit.getWorlds().get(0).getSpawnLocation();
+            }
+        } else if (loc.getWorld() == null) {
+            sender.sendMessage("§cInvalid World Name.");
+            return;
+        }
+
         if (nbt != null && !nbt.isEmpty()) {
             if (amount == 0) {
-                player.sendMessage("§cAmount must be a Positive Number.");
-                return;
-            }
-
-            if (loc.getWorld() == null) {
-                player.sendMessage("§cInvalid World Name.");
+                sender.sendMessage("§cAmount must be a Positive Number.");
                 return;
             }
 
@@ -113,7 +128,7 @@ public class MobSpawnManager {
         );
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            player.sendMessage("§aSpawned §6" + prettyName + " §c" + amount + "x");
+            sender.sendMessage("§aSpawned §6" + prettyName + " §c" + amount + "x");
         }, 2L);
     }
 

@@ -1,6 +1,8 @@
 package com.pixelcatt.simplespawnmob;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.*;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -33,12 +35,12 @@ public class CommandHandler implements CommandExecutor {
 
         switch (cmd) {
             case "spawnmob":
-                if (sender.hasPermission("simplespawnmob.spawnmob") && !isConsole) {
+                if (sender.hasPermission("simplespawnmob.spawnmob")) {
                     if (args.length < 1) {
                         return false;
                     }
 
-                    return handleSpawnMob(sender, args);
+                    return handleSpawnMob(sender, isConsole, args);
 
                 } else {
                     sender.sendMessage("§cYou do not have permission to use this command.");
@@ -46,12 +48,12 @@ public class CommandHandler implements CommandExecutor {
                 }
 
             case "spawnmobxyz":
-                if (sender.hasPermission("simplespawnmob.spawnmobxyz") || isConsole) {
+                if (sender.hasPermission("simplespawnmob.spawnmobxyz")) {
                     if (args.length < 5) {
                         return false;
                     }
 
-                    return handleSpawnMobXYZ(sender, args);
+                    return handleSpawnMobXYZ(sender, isConsole, args);
 
                 } else {
                     sender.sendMessage("§cYou do not have permission to use this command.");
@@ -63,15 +65,20 @@ public class CommandHandler implements CommandExecutor {
         }
     }
 
-    private boolean handleSpawnMob(CommandSender sender, String[] args) {
-        Player player = (Player) sender;
+    private boolean handleSpawnMob(CommandSender sender, boolean isConsole, String[] args) {
+        Location loc = Bukkit.getWorlds().get(0).getSpawnLocation();
+
+        if (!isConsole) {
+            Player player = (Player) sender;
+            loc = manager.getPlayerLookAtLocation(player);
+        }
+
         EntityType mobType = manager.getMobType(args[0]);
         int amount = args.length >= 2 ? Integer.parseInt(args[1]) : 1;
-        Location loc = manager.getPlayerLookAtLocation(player);
         String nbt = args.length >= 3 ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : "";
 
         try {
-            manager.spawnMob(player, mobType, amount, loc, nbt);
+            manager.spawnMob(sender, isConsole, mobType, amount, loc, nbt);
         } catch (Exception e) {
             return false;
         }
@@ -79,15 +86,24 @@ public class CommandHandler implements CommandExecutor {
         return true;
     }
 
-    private boolean handleSpawnMobXYZ(CommandSender sender, String[] args) {
-        Player player = (Player) sender;
+    private boolean handleSpawnMobXYZ(CommandSender sender, boolean isConsole, String[] args) {
+        Location origin = isConsole
+                ? Bukkit.getWorlds().get(0).getSpawnLocation()
+                : ((Player) sender).getLocation();
+
+        Location loc = new Location(
+                origin.getWorld(),
+                manager.parseCoord(args[2], origin.getX()),
+                manager.parseCoord(args[3], origin.getY()),
+                manager.parseCoord(args[4], origin.getZ())
+        );
+
         EntityType mobType = manager.getMobType(args[0]);
         int amount = args.length >= 2 ? Integer.parseInt(args[1]) : 1;
-        Location loc = new Location(player.getWorld(), Double.parseDouble(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]));
         String nbt = args.length >= 6 ? String.join(" ", Arrays.copyOfRange(args, 5, args.length)) : "";
 
         try {
-            manager.spawnMob(player, mobType, amount, loc, nbt);
+            manager.spawnMob(sender, isConsole, mobType, amount, loc, nbt);
         } catch (Exception e) {
             return false;
         }
